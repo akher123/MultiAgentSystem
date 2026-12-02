@@ -1,19 +1,57 @@
 # Version 5 — Tools and MCP
 
-Do not start until Version 4 has a stable message contract.
+Prerequisites: Version 4 structured messages.
 
 ## Goal
 
-Give agents a few narrow tools. Consider MCP only when those tools need a standard way to reach external context.
+Narrow in-process tools with validation, least-privilege per agent, human approval for consequential actions, and an MCP-style bridge (catalog + invoke) without requiring an external MCP server in this learning build.
 
-## Work
+## Implementation status
 
-- Define tools with a small, explicit scope.
-- Validate tool inputs and outputs.
-- Apply least-privilege access.
-- Require human approval before a tool takes a consequential external action.
-- Explore MCP for standardized tool and context access. Do not add it only because the protocol exists.
+| Item | Status |
+| --- | --- |
+| `ITool` + `ToolExecutor` with input/output validation | Done |
+| `notes.lookup` (Research only, non-consequential) | Done |
+| `export.draft` (Report only, consequential, console approval) | Done |
+| `AgentToolAllowList` least-privilege in config | Done |
+| `McpToolBridge` — list tools + JSON-schema descriptors + invoke | Done |
+| No external MCP server (in-process only) | By design |
+
+## Configuration
+
+```json
+"Tools": {
+  "Enabled": true,
+  "McpBridgeEnabled": true,
+  "RequireApprovalForConsequential": true,
+  "AgentToolAllowList": {
+    "Research Agent": [ "notes.lookup" ],
+    "Analysis Agent": [],
+    "Report Agent": [ "export.draft" ]
+  }
+}
+```
+
+## Approval flow
+
+When **Report Agent** runs `export.draft`, the console prompts:
+
+```text
+Approve this action? (y/n):
+```
+
+Denial keeps the workflow success path but notes that export was skipped.
+
+## MCP note
+
+This project uses an **MCP-style bridge** (tool catalog and schema-shaped invoke) mapped to in-process `ITool` implementations. Connecting a real MCP server (stdio/HTTP) is a follow-up for production scenarios — not required for the learning exercise.
+
+## Definition of done
+
+- [x] `dotnet test` passes
+- [ ] Interactive run: approve export at prompt, see export JSON in report
+- [ ] Interactive run: deny export, see skip message
 
 ## Still out of scope
 
-Multi-process agent communication (Version 6).
+Version 6 cross-process A2A.

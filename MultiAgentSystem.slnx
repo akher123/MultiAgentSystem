@@ -1,4 +1,5 @@
 <Solution>
+  <Project Path="MultiAgent.AgentHost/MultiAgent.AgentHost.csproj" />
   <Project Path="MultiAgent.App.Tests/MultiAgent.App.Tests.csproj" />
   <Project Path="MultiAgent.App/MultiAgent.App.csproj" />
 </Solution>

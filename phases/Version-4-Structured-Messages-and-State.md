@@ -1,18 +1,44 @@
 # Version 4 — Structured messages and state
 
-Do not start until the planner and orchestrator in Version 3 agree on a validated plan.
+Prerequisites: Version 3 planner + orchestrator.
 
 ## Goal
 
-Replace plain strings between steps with an explicit message contract, and make failures easier to trace.
+Replace plain string handoffs between steps with an explicit message contract, keep workflow state in memory, and add trace/correlation logging.
 
-## Work
+## Implementation status
 
-- Introduce a message/task contract with task ID, sender, recipient, message type, payload, and status.
-- Persist workflow state only if a real need shows up. In-memory state remains acceptable until then.
-- Add structured logging and trace or correlation IDs.
-- Add bounded retries and clear failure reasons.
+| Item | Status |
+| --- | --- |
+| `AgentMessage` (task ID, correlation ID, sender, recipient, type, payload, status, failure reason) | Done |
+| `InMemoryWorkflowStateStore` | Done |
+| JSON structured console logging (`ConsoleWorkflowLogger`) | Done |
+| Orchestrator emits StepRequest / StepResponse per agent | Done |
+| Plan message when planner is enabled | Done |
+| Trace ID printed at startup and on completion | Done |
+| Bounded retries (from Planner options) with log events | Done |
+
+## Message types
+
+- `UserTask` — user input to orchestrator
+- `Plan` — validated planner output
+- `StepRequest` / `StepResponse` — orchestrator ↔ agent
+- `System` — reserved for future use
+
+## Trace ID
+
+The console prints `Trace ID: {correlationId}` at the start of a run. Structured log lines are JSON with the same `correlationId`.
+
+## Configuration
+
+No extra section required. State is **in-memory only** for this learning project (not persisted to disk).
+
+## Definition of done
+
+- [x] `dotnet test` passes
+- [x] Console run shows Trace ID and structured JSON log lines during workflow
+- [x] Failed steps include `FailureReason` on response messages and on workflow state
 
 ## Still out of scope
 
-MCP and cross-process A2A.
+MCP, cross-process A2A, database persistence (Version 6).

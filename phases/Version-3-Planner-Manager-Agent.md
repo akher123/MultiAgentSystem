@@ -1,19 +1,56 @@
 # Version 3 — Planner / Manager agent
 
-Do not start until Version 2 is working for the agents that were switched to the API.
+Prerequisites: Version 2 code is in place (OpenAI agents optional).
 
 ## Goal
 
-Let a Planner/Manager agent turn a user request into a structured plan. The orchestrator still executes and validates that plan. Model output never runs arbitrary code.
+A Planner turns a user request into a structured, validated plan. The orchestrator executes that plan only. Model output never runs arbitrary code.
 
-## Work
+## Implementation status
 
-- Add a Planner/Manager agent that proposes subtasks or a plan.
-- Validate the plan before any step runs.
-- Allow only known agent names and supported task types.
-- Cap the number of subtasks, retries, and total execution time.
-- Keep execution, failure handling, and the completed/not-completed decision in the orchestrator.
+| Item | Status |
+| --- | --- |
+| `IWorkflowPlanner` + mock and OpenAI planners | Done |
+| `WorkflowPlan` + validation (known agents, task types, max steps) | Done |
+| `PlannerOptions` limits (max subtasks, retries, workflow timeout) | Done |
+| Orchestrator runs planned agent order; retries and timeout | Done |
+| Planner does not execute agents | Done |
+| Config in `appsettings.json` `Planner` section | Done |
+
+## Configuration
+
+```json
+"Planner": {
+  "Enabled": true,
+  "Backend": "Mock",
+  "MaxSubtasks": 3,
+  "MaxRetries": 0,
+  "WorkflowTimeoutSeconds": 300,
+  "SupportedTaskTypes": [ "research-report", "general" ]
+}
+```
+
+- **Backend:** `Mock` (default deterministic 3-step plan) or `OpenAI` (JSON plan from model; requires API key).
+- Set **Enabled:** `false` to restore the fixed Research → Analysis → Report path without planning.
+
+## Allowed agents (only)
+
+- `Research Agent`
+- `Analysis Agent`
+- `Report Agent`
+
+Each may appear at most once in a plan.
+
+## OpenAI planner
+
+Set `"Backend": "OpenAI"` and configure the API key (same as Version 2). The model must return JSON with `taskType` and `steps`; invalid JSON or agents are rejected before execution.
+
+## Definition of done
+
+- [x] `dotnet test` passes
+- [ ] Console run with mock planner shows validated plan and completes workflow
+- [ ] Optional: OpenAI planner with key (after mock works)
 
 ## Still out of scope
 
-Distributed agents, MCP, and a general tool runtime.
+Distributed agents, MCP, and a general tool runtime (Versions 5–6).

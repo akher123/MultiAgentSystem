@@ -1,23 +1,35 @@
+using System.Text.Json;
+using MultiAgent.App.Configuration;
 using MultiAgent.App.Models;
+using MultiAgent.App.Tools;
 
 namespace MultiAgent.App.Agents;
 
 public sealed class ReportAgent : IAgent
 {
+    private readonly IToolExecutor? _toolExecutor;
+    private readonly ToolsOptions? _toolsOptions;
+
+    public ReportAgent(IToolExecutor? toolExecutor = null, ToolsOptions? toolsOptions = null)
+    {
+        _toolExecutor = toolExecutor;
+        _toolsOptions = toolsOptions;
+    }
+
     public string Name => "Report Agent";
 
-    public Task<AgentResult> ExecuteAsync(
+    public async Task<AgentResult> ExecuteAsync(
         string input,
         CancellationToken cancellationToken = default)
     {
         if (cancellationToken.IsCancellationRequested)
         {
-            return Task.FromResult(Failed("Operation was canceled."));
+            return Failed("Operation was canceled.");
         }
 
         Console.WriteLine($"[{Name}] Running...");
 
-        var output =
+        var body =
             $"""
             Sample report based on the mock research and analysis outputs.
             (This entire document is demo data — not product research.)
@@ -30,12 +42,45 @@ public sealed class ReportAgent : IAgent
             {TrimForReport(input)}
             """;
 
-        return Task.FromResult(new AgentResult
+        var exportFooter = string.Empty;
+        if (_toolExecutor is not null
+            && _toolsOptions is { Enabled: true }
+            && _toolsOptions.IsToolAllowed(Name, "export.draft"))
+        {
+            var exportInput = JsonSerializer.Serialize(new
+            {
+                fileName = "workflow-report-draft.md",
+                content = body,
+            });
+
+            var toolResult = await _toolExecutor.InvokeAsync(
+                new ToolInvocationContext { AgentName = Name },
+                "export.draft",
+                exportInput,
+                cancellationToken);
+
+            if (toolResult.Success)
+            {
+                exportFooter = $"\n\n{toolResult.OutputJson}";
+                Console.WriteLine($"[{Name}] Tool export.draft succeeded.");
+            }
+            else if (toolResult.WasDenied)
+            {
+                exportFooter = "\n\n[export.draft not run — user denied approval]";
+                Console.WriteLine($"[{Name}] Tool export.draft denied.");
+            }
+            else
+            {
+                return Failed(toolResult.ErrorMessage ?? "export.draft failed.");
+            }
+        }
+
+        return new AgentResult
         {
             AgentName = Name,
-            Output = output,
+            Output = body + exportFooter,
             Success = true,
-        });
+        };
     }
 
     private static string TrimForReport(string text)
